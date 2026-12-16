@@ -1,0 +1,159 @@
+---
+#- para el trabajo INDIVIDUAL: borra este fichero y las 3 líneas de "Slides" en _quarto.yml
+
+title: "100.000 euros invertidos" #- CAMBIALO !!!
+subtitle: "Evolución de una cartera según el perfil de riesgo (2007-2026)"
+author: "Pablo Clemente Blanco, Pau Núñez y Juan Carlos Gómez Robles" #- CAMBIALO !!!
+date: 2026-12-16 #- CAMBIALO !!! (formato YYYY-MM-DD)
+format:
+  revealjs:
+    theme: beige #- {default, simple, dark, night, moon, serif, solarized, sky, beige, league, blood}
+    slide-number: c/t
+    transition: fade
+    width: 1600
+    height: 900
+    scrollable: true
+    footer: "Slides hechas con [Quarto](https://quarto.org/). Licencia [CC BY](https://creativecommons.org/licenses/by/4.0/deed.es). [Volver a la web](index.html)"
+    title-slide-attributes:
+      data-background-color: "#245C3B"
+execute:
+  echo: false #- en las slides no se ve el código
+---
+
+
+## Pregunta de investigación
+
+**¿Cómo habría evolucionado una inversión de 100.000 euros desde 2007 hasta 2026 según el perfil de riesgo del inversor?**
+
+- Perfil conservador.
+- Perfil moderado.
+- Perfil agresivo.
+
+Partimos del mismo capital y de los mismos cinco activos financieros, pero con diferentes ponderaciones.
+
+
+## Datos
+
+
+**Periodo:** 2007-2026.
+
+| Activo | Tipo | Mercado |
+|---|---|---|
+| Inditex | Renta variable | España |
+| NVIDIA | Renta variable | Estados Unidos |
+| Nikkei 225 | Renta variable | Japón |
+| Bonos alemanes | Renta fija | Alemania |
+| Oro | Materia prima | Global |
+
+## Herramientas y fuentes
+
+**Paquetes de R:**
+
+- `quantmod`: descarga de datos financieros de Yahoo Finance.
+- `tidyverse`: tratamiento y transformación.
+- `ggplot2` y `plotly`: visualización.
+- `maps`: representación geográfica.
+- `rio`: importar datos
+- `lubridate`: especializado en manipular fechas y horas
+- `scales`: usado para añadir símbolos como € o %, puntos de miles
+- `patchwork`: combinación de varios gráficos
+- `here`: construcción rutas de archivos seguras y reproducibles dentro de un RProject
+
+Fuente: elaboración propia a partir de Yahoo Finance.
+
+## Evolución de Inditex
+
+![](imagenes/slides/fig-inditex-1.png){width="85%" fig-align="center"}
+
+Inditex presenta una evolución positiva y más estable que NVIDIA. Representa la exposición a renta variable española dentro de la cartera.
+
+## Evolución de NVIDIA
+
+![](imagenes/slides/fig-nvidia-1.png){width="85%" fig-align="center"}
+
+NVIDIA es el activo con mejor comportamiento del periodo. Su fuerte crecimiento en los últimos años explica gran parte del rendimiento de las carteras más expuestas a renta variable tecnológica.
+
+
+## Evolución del Nikkei 225
+
+![](imagenes/slides/fig-nikkei-1.png){width="85%" fig-align="center"}
+
+El Nikkei 225 recoge el comportamiento de la renta variable japonesa. Su evolución permite incorporar diversificación internacional a la inversión.
+
+
+## Evolución de los bonos alemanes
+
+![](imagenes/slides/fig-bonos-1.png){width="85%" fig-align="center"}
+
+Los bonos alemanes actúan como el componente más conservador de la cartera. Su comportamiento es más estable y con menor volatilidad que la renta variable.
+
+
+## Evolución del oro
+
+![](imagenes/slides/fig-oro-1.png){width="85%" fig-align="center"}
+
+El oro funciona como activo refugio global. Su evolución aporta diversificación y una protección relativa en periodos de incertidumbre.
+
+## Evolución histórica de los activos
+
+![](imagenes/slides/fig-comparativa-1.png){width="85%" fig-align="center"}
+
+## Distribución geográfica de la inversión
+
+![](imagenes/slides/mapa-geografico-1.png){width="80%" fig-align="center"}
+
+Diversificación geográfica: Estados Unidos, España, Japón y Alemania.
+
+El oro se considera un activo de exposición global.
+
+
+## Distribución inicial del capital
+
+![](imagenes/slides/distribucion-inicial.png){width="90%" fig-align="center"}
+
+**Capital inicial: 100.000 euros por cartera.**
+
+
+## Evolución del capital según el perfil de riesgo
+
+![](imagenes/slides/grafico-evolucion-carteras-1.png){width="85%" fig-align="center"}
+
+Las diferencias en la distribución inicial del capital generan resultados muy distintos a largo plazo.
+
+El perfil agresivo obtiene la mayor rentabilidad acumulada, seguido del moderado y del conservador.
+
+
+
+## Conclusiones y limitaciones
+
+::: {.columns}
+
+::: {.column width="50%"}
+
+### Conclusiones
+
+- La distribución inicial del capital condiciona la rentabilidad a largo plazo.
+- El perfil agresivo obtiene la mayor rentabilidad acumulada.
+- NVIDIA es el principal motor del crecimiento de las carteras.
+- R permite automatizar todo el proceso de análisis.
+
+:::
+
+::: {.column width="50%"}
+
+### Limitaciones
+
+- Selección retrospectiva de los activos.
+- Ausencia de cotizaciones de los bonos durante 2007.
+- Carteras sin rebalanceo.
+- Diferencias en los instrumentos representativos del oro y los bonos.
+- Las rentabilidades pasadas no garantizan resultados futuros.
+
+:::
+
+:::
+
+## Gracias por vuestra atención
+
+[Consultar el trabajo completo](trabajo.html)
+

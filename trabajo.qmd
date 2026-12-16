@@ -1,0 +1,905 @@
+---
+title: "100.000 euros invertidos: evolución de una cartera según el perfil de riesgo (2007-2026)"
+description: |
+  Análisis histórico de cinco activos financieros y comparación de tres estrategias de inversión según el perfil de riesgo.
+author:
+  - name: Pablo Clemente Blanco
+    affiliation: Universitat de València
+  - name: Pau Núñez
+    affiliation: Universitat de València
+  - name: Juan Carlos Gómez Robles
+    affiliation: Universitat de València / Universidad de Cantabria
+date: 2026-12-15
+title-block-banner: true
+toc-location: left
+---
+<!-- esto es un ejemplo: cambiadlo por vuestro trabajo, pero mantened la estructura:
+     resumen, introducción, datos, resultados, conclusiones y bibliografía -->
+
+## Resumen
+
+En este trabajo analizamos cómo habría evolucionado una inversión inicial de 100.000 euros realizada en 2007 hasta la actualidad, considerando diferentes perfiles de riesgo.
+
+Para ello, estudiamos el comportamiento histórico de cinco activos financieros: el Nikkei 225, Inditex, NVIDIA, los bonos alemanes y el oro. A partir de estos datos, construiremos tres carteras con distintas ponderaciones, correspondientes a un perfil conservador, moderado y agresivo.
+
+Mediante el tratamiento y la visualización de datos en R, compararemos la evolución de los activos, la distribución geográfica del capital y la rentabilidad acumulada de cada cartera.
+
+## Introducción
+
+La distribución del capital entre distintos activos financieros es una de las principales decisiones a las que se enfrenta un inversor. Dependiendo de su tolerancia al riesgo, puede optar por inversiones más conservadoras o asumir una mayor exposición a activos volátiles con el objetivo de obtener una mayor rentabilidad.
+
+El año 2007 constituye un punto de partida especialmente interesante, ya que nos permite estudiar el comportamiento de una inversión antes, durante y después de la crisis financiera de 2008, así como durante otros acontecimientos económicos posteriores.
+
+Partiendo de una inversión inicial de 100.000 euros, planteamos la siguiente pregunta de investigación:
+
+**¿Cómo habría evolucionado una cartera de inversión desde 2007 hasta 2026 según el perfil de riesgo del inversor?**
+
+Para responder a esta pregunta, dividiremos el trabajo en tres partes:
+
+1. **Evolución histórica de los activos:** estudiar el comportamiento y las rentabilidades anuales del Nikkei 225, Inditex, NVIDIA, los bonos alemanes y el oro.
+
+2. **Distribución geográfica de la inversión:** representar mediante mapas la exposición geográfica del capital invertido.
+
+3. **Comparación de carteras:** establecer distintas distribuciones del capital según el perfil de riesgo y calcular la rentabilidad obtenida por cada estrategia a lo largo del periodo estudiado.
+
+El objetivo final es comprender cómo la distribución inicial del capital condiciona los resultados de una inversión a largo plazo.
+
+## Datos
+
+### Fuentes de datos
+
+La principal fuente de información será [Yahoo Finance](https://finance.yahoo.com/), desde donde obtendremos las series históricas de los activos financieros mediante el paquete `quantmod` de R.
+
+También utilizaremos [FRED](https://fred.stlouisfed.org/) si necesitamos información adicional sobre renta fija y tipos de cambio.
+
+### Activos seleccionados
+
+| Activo | Tipo de inversión | Exposición geográfica |
+|---|---|---|
+| Nikkei 225 | Renta variable | Japón |
+| Inditex | Renta variable | España |
+| NVIDIA | Renta variable | Estados Unidos |
+| Bonos alemanes | Renta fija | Alemania |
+| Oro | Materia prima | Global |
+
+La selección permite comparar activos con diferentes características de rentabilidad, riesgo y exposición geográfica.
+
+### Periodo de estudio
+
+El periodo de estudio comprende desde 2007 hasta 2026, sujeto a la disponibilidad de las series históricas.
+
+El capital inicial será de 100.000 euros para cada una de las tres carteras.
+
+### Tratamiento de los datos
+
+Los datos originales se guardarán en la carpeta `datos/`, junto con los scripts utilizados para su descarga.
+
+Para facilitar la comparación entre los activos, expresaremos las inversiones en euros y calcularemos sus rentabilidades porcentuales anuales y acumuladas.
+
+## Resultados
+
+### 1. Evolución histórica de los activos financieros
+
+#### 1. Planteamiento y datos
+
+En esta sección analizamos el comportamiento individual y comparado de los cinco activos seleccionados desde **enero de 2007** hasta la actualidad (`r format(Sys.Date(), "%B de %Y")`):
+
+* **Inditex (`ITX.MC`):** renta variable española.
+* **NVIDIA (`NVDA`):** renta variable tecnológica estadounidense.
+* **Nikkei 225 (`^N225`):** renta variable japonesa.
+* **Bonos alemanes (`EXX6.DE`):** renta fija soberana europea.
+* **Oro (`GC=F`):** activo refugio global.
+
+Todas las series mensuales se han convertido a **euros** utilizando los tipos de cambio históricos (`EUR/USD` y `EUR/JPY`) para reflejar el resultado real de un inversor europeo. Para garantizar la reproducibilidad, cargamos directamente los datos limpios guardados previamente en `./datos/`.
+
+```{r}
+#| label: carga-datos
+
+library(tidyverse)
+library(lubridate)
+library(scales)
+library(patchwork)
+library(rio)
+library(here)
+library(quantmod)
+library(gganimate)
+
+if (!dir.exists(here::here("datos"))) {
+  dir.create(here::here("datos"))
+}
+
+fecha_inicio <- "2007-01-01"
+fecha_fin    <- Sys.Date()
+
+codigos <- c(
+  "ITX.MC",   # Inditex (EUR)
+  "NVDA",     # NVIDIA (USD)
+  "^N225",    # Nikkei 225 (JPY)
+  "GC=F",     # Oro (USD)
+  "EXX6.DE",  # Bonos alemanes - ETF deuda pública Alemania (EUR)
+  "EURUSD=X", # Tipo de cambio EUR/USD
+  "EURJPY=X"  # Tipo de cambio EUR/JPY
+)
+
+# Descargamos los datos de Yahoo Finance por codigo
+getSymbols(codigos, src = "yahoo", from = fecha_inicio, to = fecha_fin, auto.assign = TRUE)
+
+# Función propia para pasar cada serie xts a tibble mensual limpio
+limpiar_serie <- function(serie_xts, nombre_col) {
+  serie_xts %>%
+    to.monthly(indexAt = "lastof", OHLC = FALSE) %>%
+    Ad() %>%    #Extrae solo la columna de cierre ajustado
+    fortify.zoo() %>% #convierte el xts en un data.frame basico
+    as_tibble() %>% #transforma el data frame en tibble
+    rename(fecha = Index, !!nombre_col := 2) %>% #!! operador bang bang para leer el contenido de nombre_col
+    mutate(fecha = floor_date(fecha, "month"))#redondea todas las fechas al día 1 de cada mes
+}
+
+# Juntamos todas las series en un único tibble
+df_bruto <- list(
+  limpiar_serie(ITX.MC, "inditex_eur"),
+  limpiar_serie(NVDA, "nvidia_usd"),
+  limpiar_serie(N225, "nikkei_jpy"),
+  limpiar_serie(`GC=F`, "oro_usd"),
+  limpiar_serie(EXX6.DE, "bonos_eur"),
+  limpiar_serie(`EURUSD=X`, "eur_usd"),
+  limpiar_serie(`EURJPY=X`, "eur_jpy")
+) %>%
+  reduce(full_join, by = "fecha") %>%
+  arrange(fecha) %>%
+  fill(everything(), .direction = "downup") #.direction = "downup": Define el orden en que R sustituye los NA, down <- si un activo o divida no tiene da en un mes copia el ultimo valor del mes anterior, y up <- si el hueco está justo en la primera fila de la tabla (enero de 2007) y no hay ningún dato previo que arrastrar hacia abajo, toma el primer dato válido del mes siguiente para que no quede ningún NA al inicio de la serie
+
+# Pasamos todos los precios a EUROS (perspectiva de un inversor en España)
+df_activos <- df_bruto %>%
+  transmute(
+    fecha,
+    Inditex = inditex_eur,
+    NVIDIA  = nvidia_usd / eur_usd,
+    Nikkei  = nikkei_jpy / eur_jpy,
+    Oro     = oro_usd / eur_usd,
+    Bonos   = bonos_eur
+  ) #transmute <- mutate+select, columnas y descarta automáticamente todas las columnas anteriores que no menciones
+
+# Guardamos una copia local en .rds como vimos en clase por si cambia la web
+my_ruta <- here::here("datos", "activos_eur.rds")
+rio::export(x = df_activos, file = my_ruta)
+
+# Importamos los datos limpios guardados en la carpeta ./datos/
+df_activos <- rio::import(here::here("datos", "activos_eur.rds"))
+```
+
+La muestra cubre un total de **`r nrow(df_activos)`** observaciones mensuales entre **`r min(df_activos$fecha)`** y **`r max(df_activos$fecha)`**.
+
+---
+
+#### 2. Evolución histórica y rentabilidad anual por activo
+
+Para cada activo representamos dos paneles combinados: en la parte superior, la evolución acumulada de **100 € invertidos en enero de 2007** (en euros); en la parte inferior, la **rentabilidad porcentual anual** registrada en cada ejercicio.
+
+```{r}
+#| label: funcion-graficos-individuales
+
+hacer_grafico_activo <- function(datos, nombre_activo, titulo, subtitulo, color_principal) {
+  
+  # Evolución normalizada a Base 100 en 2007
+  df_evol <- datos %>%
+    select(fecha, precio = all_of(nombre_activo)) %>%#all_of <- detecta nombre de la columna viene guardado dentro de una variable de texto
+    mutate(base_100 = (precio / first(precio)) * 100)# para averiguar cuanto valdrian 100 euros invertidos en 2007 
+  
+  # Rentabilidad porcentual año a año
+  df_anual <- df_evol %>%
+    mutate(anio = year(fecha)) %>%#year(fecha) <- extrae el año de cada fila
+    group_by(anio) %>%# agrupamos por años
+    summarise(
+      p_ini = first(precio),#precio del cierre del primer mes
+      p_fin = last(precio),#precio del cierre del ultimo mes
+      .groups = "drop"#deshace la agrupación para poder operar
+    ) %>%
+    mutate(
+      rent_anual = (p_fin / lag(p_fin, default = first(p_ini))) - 1,
+      sube = rent_anual >= 0
+    )
+  
+  # Gráfico superior: evolución histórica
+  p_arriba <- ggplot(df_evol, aes(x = fecha, y = base_100)) +
+    geom_line(color = color_principal, linewidth = 0.9) +
+    geom_area(fill = color_principal, alpha = 0.15) +#alpha <- transparencia del area
+    scale_y_continuous(labels = label_number(suffix = " €")) +# añade el simbolo euros al eje y pkg(scales)
+    scale_x_date(date_breaks = "2 years", date_labels = "%Y") +
+    labs(
+      title = titulo,
+      subtitle = subtitulo,
+      x = NULL,
+      y = "Valor (Base 100 €)"
+    ) +
+    theme_minimal(base_size = 11) +
+    theme(
+      plot.title = element_text(face = "bold", size = 13),
+      panel.grid.minor = element_blank() #limpiar lineas intermedias para quedar mas bonito
+    )
+  
+  # Gráfico inferior: rentabilidad anual (%)
+  p_abajo <- ggplot(df_anual, aes(x = factor(anio), y = rent_anual, fill = sube)) + # transformamos anio a factor() para que ggplot2 trate cada año como una categoría discreta
+    geom_col(width = 0.7, show.legend = FALSE) +
+    geom_hline(yintercept = 0, color = "grey40", linewidth = 0.4) +#marcar la linea y = 0
+    scale_fill_manual(values = c("TRUE" = "#2E7D32", "FALSE" = "#C62828")) +
+    scale_y_continuous(labels = percent_format(accuracy = 1)) +#Convierte las proporciones decimales del eje Y en porcentajes enteros(scales)
+    labs(
+      subtitle = "Rentabilidad porcentual anual (%)",
+      x = NULL,
+      y = "Var. Anual"
+    ) +
+    theme_minimal(base_size = 10) +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1),#hjust = 1 <- Alinea el texto a la derecha
+      panel.grid.minor = element_blank()
+    )
+  
+  p_arriba / p_abajo + plot_layout(heights = c(2, 1.2)) #apilamos graficas pkg(patchwork)+ control proporcional
+}
+```
+
+##### 2.1. Inditex (España)
+
+```{r}
+#| label: fig-inditex
+#| fig-cap: "Evolución histórica y rentabilidad anual de Inditex (2007-2026). Fuente: Yahoo Finance." #
+#| fig-alt: "Gráfico combinado con la evolución acumulada y la rentabilidad anual de Inditex desde 2007."
+#| fig-width: 8
+#| fig-asp: 0.75
+
+hacer_grafico_activo(df_activos, "Inditex", "1. Inditex (ITX.MC)", "Renta Variable - España", "#1B4F72")
+```
+
+##### 2.2. NVIDIA (Estados Unidos)
+
+```{r}
+#| label: fig-nvidia
+#| fig-cap: "Evolución histórica y rentabilidad anual de NVIDIA en euros (2007-2026). Fuente: Yahoo Finance."
+#| fig-alt: "Gráfico combinado con la evolución acumulada y la rentabilidad anual de NVIDIA en euros desde 2007."
+#| fig-width: 8
+#| fig-asp: 0.75
+
+hacer_grafico_activo(df_activos, "NVIDIA", "2. NVIDIA (NVDA)", "Renta Variable - EE.UU.", "#239B56")
+```
+
+##### 2.3. Nikkei 225 (Japón)
+
+```{r}
+#| label: fig-nikkei
+#| fig-cap: "Evolución histórica y rentabilidad anual del Nikkei 225 en euros (2007-2026). Fuente: Yahoo Finance."
+#| fig-alt: "Gráfico combinado con la evolución acumulada y la rentabilidad anual del Nikkei 225 en euros desde 2007."
+#| fig-width: 8
+#| fig-asp: 0.75
+
+hacer_grafico_activo(df_activos, "Nikkei", "3. Nikkei 225", "Renta Variable - Japón", "#B03A2E")
+```
+
+##### 2.4. Bonos Alemanes (Alemania)
+
+```{r}
+#| label: fig-bonos
+#| fig-cap: "Evolución histórica y rentabilidad anual de los bonos alemanes (2007-2026). Fuente: Yahoo Finance."
+#| fig-alt: "Gráfico combinado con la evolución acumulada y la rentabilidad anual de los bonos alemanes desde 2007."
+#| fig-width: 8
+#| fig-asp: 0.75
+
+hacer_grafico_activo(df_activos, "Bonos", "4. Bonos Alemanes", "Renta Fija - Alemania", "#5D6D7E")
+```
+
+##### 2.5. Oro (Activo Refugio)
+
+```{r}
+#| label: fig-oro
+#| fig-cap: "Evolución histórica y rentabilidad anual del oro en euros (2007-2026). Fuente: Yahoo Finance."
+#| fig-alt: "Gráfico combinado con la evolución acumulada y la rentabilidad anual del oro en euros desde 2007."
+#| fig-width: 8
+#| fig-asp: 0.75
+
+hacer_grafico_activo(df_activos, "Oro", "5. Oro (Spot en EUR)", "Activo Refugio - Global", "#D4AC0D")
+```
+
+---
+
+#### 3. Comparativa conjunta de los 5 activos
+
+En el siguiente gráfico reunimos las cinco series normalizadas a **Base 100 € en 2007**, destacando en **azul** el activo con mejor desempeño acumulado del periodo, en **rojo** el de peor desempeño y en **gris** los tres restantes. Empleamos escala logarítmica en el eje vertical para que el crecimiento exponencial de NVIDIA no aplaste visualmente la trayectoria del resto de activos.
+
+```{r}
+#| label: fig-comparativa
+#| fig-cap: "Comparativa conjunta de los 5 activos en escala logarítmica (Base 100 € en 2007). Fuente: Elaboración propia."
+#| fig-alt: "Gráfico de líneas comparando los 5 activos desde 2007 en escala logarítmica, destacando el mejor en azul y el peor en rojo."
+#| fig-width: 9
+#| fig-asp: 0.65
+
+# Pasamos a formato tidy (largo)
+df_largo <- df_activos %>%
+  pivot_longer(cols = -fecha, names_to = "activo", values_to = "precio") %>% # apilamos todas las columnas excepto fecha, Crea una nueva columna llamada activo donde guarda los nombres de las antiguas columnas(Inditex,Nvidia...),y creamos otra columna llamada precio donde colocamos todos los valores numéricos correspondientes.
+  group_by(activo) %>%
+  mutate(base_100 = (precio / first(precio)) * 100) %>%
+  ungroup()
+
+# Detectamos automáticamente el mejor y el peor al final del periodo
+resumen_final <- df_largo %>%
+  filter(fecha == max(fecha)) %>%
+  arrange(desc(base_100))
+
+el_mejor <- resumen_final$activo[1]
+el_peor  <- resumen_final$activo[nrow(resumen_final)]
+
+# Clasificamos para asignar colores y orden de dibujado
+df_comparativa <- df_largo %>%
+  mutate(
+    grupo = case_when(
+      activo == el_mejor ~ "Mejor activo",
+      activo == el_peor  ~ "Peor activo",
+      .default = "Resto de activos"
+    ),
+    grupo = factor(grupo, levels = c("Resto de activos", "Peor activo", "Mejor activo"))
+  )
+#tabla con el texto exacto que luego se dibujará justo al final de cada línea en el grafico comparativo
+etiquetas_fin <- df_comparativa %>%
+  filter(fecha == max(fecha)) %>%
+  mutate(texto = paste0(activo, " (", round(base_100, 0), " €)"))
+
+ggplot(df_comparativa, aes(x = fecha, y = base_100, group = activo, color = grupo)) +#group = activo <- traza 5 líneas individuales limpias (una por cada activo),y color = grupo <- pinta 3 de esas líneas en gris, 1 en azul y 1 en rojo. Sino ggplot mezclaria los puntos de los 3 activos en gris
+  geom_hline(yintercept = 100, linetype = "dashed", color = "grey60", linewidth = 0.4) +
+  geom_line(data = filter(df_comparativa, grupo == "Resto de activos"), linewidth = 0.7, alpha = 0.7) +#dibuja lo 3 grises primero para evitar problemas de capas
+  geom_line(data = filter(df_comparativa, grupo != "Resto de activos"), linewidth = 1.2) +
+  geom_point(data = etiquetas_fin, size = 2.5) +
+  geom_text(
+    data = etiquetas_fin,#coloca un punto al final de cada curva y escribe su nombre y valor final justo a la derecha
+    aes(label = texto),
+    hjust = -0.08,
+    size = 3.5,
+    fontface = "bold",
+    show.legend = FALSE
+  ) +
+  scale_color_manual(
+    values = c(
+      "Mejor activo"     = "#1565C0",
+      "Peor activo"      = "#C62828",
+      "Resto de activos" = "#BDC3C7"
+    )
+  ) +
+  scale_y_log10(
+    breaks = c(50, 100, 250, 500, 1000, 5000, 25000),
+    labels = label_number(suffix = " €")
+  ) +
+  scale_x_date(
+    date_breaks = "2 years",
+    date_labels = "%Y",
+    expand = expansion(mult = c(0.02, 0.22))
+  ) +
+  labs(
+    title = "Comparativa de los 5 activos desde 2007 (Base 100 €)",
+    subtitle = paste0("Mejor desempeño: ", el_mejor, " (azul) | Peor desempeño: ", el_peor, " (rojo) - Escala logarítmica"),
+    x = NULL,
+    y = "Valor acumulado (log)",
+    color = NULL,
+    caption = "Fuente: Elaboración propia a partir de Yahoo Finance."
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    legend.position = "top",
+    legend.justification = "left",
+    panel.grid.minor = element_blank()
+  )
+```
+
+
+### 2. Distribución geográfica de la inversión
+
+#### Mapa geográfico de la cartera
+
+
+```{r}
+#| label: mapa-geografico
+
+library(maps)
+library(tidyverse)
+
+#- Obtenemos los datos geográficos
+
+mundo <- map_data("world")
+
+paises <- c("USA", "Spain", "Japan", "Germany")
+
+#- Identificamos los países seleccionados
+
+mundo <- mundo |>
+  mutate(pais = if_else(region %in% paises, region, "resto"))
+
+#- Representamos el mapa geográfico
+
+ggplot(mundo, aes(x = long, y = lat,
+                  group = group, fill = pais)) +
+  geom_polygon(color = "white", linewidth = 0.1) +
+  coord_fixed() +
+  theme_void()
+```
+
+### 3. Evolución de la cartera según el perfil de riesgo
+
+#### Distribución inicial del capital en 2007
+
+
+```{r}
+#| label: ponderaciones
+
+library(tidyverse)
+
+#- Creamos una tabla con las ponderaciones iniciales
+
+carteras <- data.frame(
+  activo = c("Nikkei 225", "Inditex", "NVIDIA",
+             "Bonos alemanes", "Oro"),
+  conservador = c(10, 5, 5, 60, 20),
+  moderado = c(20, 15, 15, 30, 20),
+  agresivo = c(25, 30, 35, 5, 5)
+)
+
+knitr::kable(carteras)
+```
+
+
+
+```{r}
+#| label: distribucion-capital
+
+#- Transformamos la tabla a formato largo
+
+carteras_largo <- carteras |>
+  pivot_longer(cols = c(conservador, moderado, agresivo),
+               names_to = "perfil",
+               values_to = "ponderacion") |>
+  mutate(capital_inicial = 100000 * ponderacion / 100)
+
+knitr::kable(carteras_largo)
+```
+
+
+
+
+```{r}
+#| label: comprobacion-capital
+
+#- Comprobamos la ponderación y el capital total de cada cartera
+
+options(scipen = 999)
+
+carteras_largo |>
+  group_by(perfil) |>
+  summarise(ponderacion_total = sum(ponderacion),
+            capital_total = sum(capital_inicial) )|>
+  knitr::kable()
+```
+
+
+
+```{r}
+#| label: grafico-distribucion-inicial
+#| fig-width: 10
+#| fig-height: 4.5
+
+#- Ordenamos los perfiles de riesgo
+
+carteras_largo <- carteras_largo |>
+  mutate(perfil = factor(perfil, levels = c("agresivo", "moderado", "conservador")),
+         activo = factor(activo, levels = c("NVIDIA", "Inditex", "Nikkei 225", 
+                                            "Oro", "Bonos alemanes"))
+  )
+#- Creamos el gráfico de barras apiladas
+
+grafico_inicial <- ggplot(carteras_largo, aes(x = ponderacion, y = perfil, fill = activo, group = activo)) +
+  geom_col(width = 0.65, color = "white") +
+
+  #- Añadimos las etiquetas dentro de las barras
+ geom_text(aes(label = ifelse(ponderacion >= 10, 
+                              paste0(ifelse(activo == "Nikkei 225", 
+                                            "Nikkei", 
+                                            as.character(activo)),
+                                     "\n", ponderacion, "%"),
+                              paste0(ponderacion, "%"))),
+           position = position_stack(vjust = 0.5),
+           color = "white",
+           size = 3.2
+) +
+  
+  #- Personalizamos los colores
+scale_fill_manual(values = c(
+  "Bonos alemanes" = "#576474",
+  "Oro" = "#997524",
+  "Nikkei 225" = "#426B8D",
+  "Inditex" = "#A65B51",
+  "NVIDIA" = "#76B900"
+)) +
+
+  #- Personalizamos los ejes
+
+  scale_x_continuous(breaks = seq(0, 100, 25), labels = function(x) paste0(x, "%") ) +
+  scale_y_discrete(labels = c("conservador" = "Conservador",
+                              "moderado" = "Moderado",
+                              "agresivo" = "Agresivo"
+                               )) +
+
+  #- Añadimos títulos y ajustamos la estética
+
+  labs(title = "Distribución inicial del capital",
+       subtitle = "2007 | 100.000 euros por perfil de riesgo",
+       x = NULL,
+       y = NULL,
+       fill = NULL
+       ) +
+  theme_minimal() +
+  theme(legend.position = "bottom",
+        panel.grid = element_blank(),
+        plot.title = element_text(face = "bold", size = 16),
+        axis.text.y = element_text(face = "bold")
+        )
+
+#- Convertimos el gráfico en interactivo
+
+library(plotly)
+
+grafico_inicial <- grafico_inicial +
+  aes(text = paste0(format(capital_inicial, big.mark = ".",
+                           decimal.mark = ",",
+                           scientific = FALSE), 
+                    " €"))
+
+ggplotly(grafico_inicial, tooltip = "text") |>
+  layout(barmode = "stack", legend = list(traceorder = "reversed"))
+```
+
+
+
+#### Rentabilidad acumulada de las carteras (2007-2026)
+
+```{r}
+#| label: descarga-datos-historicos
+
+library(quantmod)
+
+#- Establecemos el periodo de análisis
+
+fecha_inicio <- "2007-01-01"
+fecha_fin <- Sys.Date()
+
+#- Identificamos los activos financieros
+
+tickers <- c("NVDA", "ITX.MC", "^N225", "GLD", "EXHA.DE")
+
+#- Descargamos los datos históricos de Yahoo Finance
+
+getSymbols(tickers,
+           src = "yahoo",
+           from = fecha_inicio,
+           to = fecha_fin)
+```
+
+```{r}
+#| label: comprobacion-datos-historicos
+
+#- Comprobamos las fechas y los valores ausentes
+
+revision_datos <- data.frame(activo = c("NVIDIA", "Inditex", "Nikkei 225",
+                                        "Oro", "Bonos alemanes"),
+                             fecha_inicio = c(start(NVDA), start(ITX.MC),
+                                              start(N225), start(GLD), 
+                                              start(EXHA.DE)),
+                             fecha_fin = c(end(NVDA), end(ITX.MC),
+                                           end(N225), end(GLD), end(EXHA.DE)),
+                             observaciones = c(nrow(NVDA), nrow(ITX.MC),
+                                               nrow(N225), nrow(GLD), nrow(EXHA.DE)),
+                             valores_ausentes = c(sum(is.na(Ad(NVDA))),
+                                                  sum(is.na(Ad(ITX.MC))),
+                                                  sum(is.na(Ad(N225))),
+                                                  sum(is.na(Ad(GLD))),
+                                                  sum(is.na(Ad(EXHA.DE))))
+                             )
+
+knitr::kable(revision_datos)
+```
+
+```{r}
+#| label: limpieza-precios
+#| include: false
+
+#- Extraemos los precios ajustados y eliminamos los valores ausentes
+
+nvidia <- na.omit(Ad(NVDA))
+inditex <- na.omit(Ad(ITX.MC))
+nikkei <- na.omit(Ad(N225))
+oro <- na.omit(Ad(GLD))
+bonos <- na.omit(Ad(EXHA.DE))
+
+#- Comprobamos los valores ausentes tras la limpieza
+
+sum(is.na(nvidia))
+sum(is.na(inditex))
+sum(is.na(nikkei))
+sum(is.na(oro))
+sum(is.na(bonos))
+```
+
+```{r}
+#| label: descarga-tipos-cambio
+
+#- Descargamos los tipos de cambio históricos
+
+getSymbols(c("EURUSD=X", "EURJPY=X"), 
+           src = "yahoo",
+           from = fecha_inicio,
+           to = fecha_fin)
+
+#- Extraemos las cotizaciones y eliminamos los NA
+
+eur_usd <- na.omit(Cl(`EURUSD=X`))
+eur_jpy <- na.omit(Cl(`EURJPY=X`))
+
+```
+
+```{r}
+#| label: conversion-euros
+
+#- Convertimos los precios de dólares y yenes a euros
+
+nvidia_eur <- nvidia / eur_usd
+oro_eur <- oro / eur_usd
+nikkei_eur <- nikkei / eur_jpy
+
+#- Los activos que ya cotizan en euros no necesitan conversión
+
+inditex_eur <- inditex
+bonos_eur <- bonos
+
+```
+
+```{r}
+#| label: unificacion-precios
+
+#- Unificamos los precios de los cinco activos
+
+precios_eur <- merge(nvidia_eur, inditex_eur,
+                     nikkei_eur, oro_eur, bonos_eur,
+                     all = TRUE)
+
+#- Renombramos las columnas
+
+colnames(precios_eur) <- c("NVIDIA", "Inditex",
+                          "Nikkei 225", "Oro",
+                          "Bonos alemanes")
+
+#- Comprobamos la tabla resultante
+
+head(precios_eur)
+dim(precios_eur)
+colSums(is.na(precios_eur))
+```
+
+```{r}
+#| label: homogeneizacion-calendarios
+
+#- Sustituimos los NA por la última cotización disponible
+
+precios_limpios <- zoo::na.locf(precios_eur, na.rm = FALSE)
+
+#- Comprobamos los valores ausentes restantes
+
+colSums(is.na(precios_limpios))
+```
+
+
+```{r}
+#| label: normalizacion-precios
+
+#- Establecemos una fecha inicial común
+
+precios_limpios <- precios_limpios["2007-01-04/"]
+
+#- Creamos una copia de los precios
+
+indices <- precios_limpios
+
+#- Obtenemos el primer precio válido de cada activo
+
+inicio_nvidia <- as.numeric(na.omit(nvidia_eur["2007-01-04/"])[1])
+inicio_inditex <- as.numeric(na.omit(inditex_eur["2007-01-04/"])[1])
+inicio_nikkei <- as.numeric(na.omit(nikkei_eur["2007-01-04/"])[1])
+inicio_oro <- as.numeric(na.omit(oro_eur["2007-01-04/"])[1])
+inicio_bonos <- as.numeric(na.omit(bonos_eur["2007-01-04/"])[1])
+
+#- Normalizamos los precios en base 100
+
+indices[, "NVIDIA"] <- precios_limpios[, "NVIDIA"] / inicio_nvidia * 100
+
+indices[, "Inditex"] <- precios_limpios[, "Inditex"] / inicio_inditex * 100
+
+indices[, "Nikkei 225"] <- precios_limpios[, "Nikkei 225"] / inicio_nikkei * 100
+
+indices[, "Oro"] <- precios_limpios[, "Oro"] / inicio_oro * 100
+
+indices[, "Bonos alemanes"] <- precios_limpios[, "Bonos alemanes"] / inicio_bonos * 100
+
+#- El capital destinado a bonos permanece en efectivo durante 2007
+
+indices[is.na(indices[, "Bonos alemanes"]),
+        "Bonos alemanes"] <- 100
+
+#- Comprobamos los resultados
+
+head(indices)
+colSums(is.na(indices))
+```
+
+
+```{r}
+#| label: evolucion-carteras
+
+#- Calculamos el valor de la cartera conservadora
+
+valor_conservador <- 100000 * (
+  indices[, "Bonos alemanes"] * 0.60 +
+  indices[, "Oro"] * 0.20 +
+  indices[, "Nikkei 225"] * 0.10 +
+  indices[, "Inditex"] * 0.05 +
+  indices[, "NVIDIA"] * 0.05
+) / 100
+
+#- Calculamos el valor de la cartera moderada
+
+valor_moderado <- 100000 * (
+  indices[, "Bonos alemanes"] * 0.30 +
+  indices[, "Oro"] * 0.20 +
+  indices[, "Nikkei 225"] * 0.20 +
+  indices[, "Inditex"] * 0.15 +
+  indices[, "NVIDIA"] * 0.15
+) / 100
+
+#- Calculamos el valor de la cartera agresiva
+
+valor_agresivo <- 100000 * (
+  indices[, "Bonos alemanes"] * 0.05 +
+  indices[, "Oro"] * 0.05 +
+  indices[, "Nikkei 225"] * 0.25 +
+  indices[, "Inditex"] * 0.30 +
+  indices[, "NVIDIA"] * 0.35
+) / 100
+
+#- Unificamos la evolución de las tres carteras
+
+evolucion_carteras <- merge(valor_conservador,
+                           valor_moderado,
+                           valor_agresivo)
+
+colnames(evolucion_carteras) <- c("Conservador",
+                                "Moderado",
+                                "Agresivo")
+
+head(evolucion_carteras)
+tail(evolucion_carteras)
+```
+
+```{r}
+#| label: preparacion-grafico-evolucion
+
+#- Convertimos las series temporales en una tabla
+
+evolucion_largo <- data.frame(
+  fecha = index(evolucion_carteras),
+  coredata(evolucion_carteras)
+) |>
+  pivot_longer(
+    cols = -fecha,
+    names_to = "perfil",
+    values_to = "capital"
+  )
+
+#- Comprobamos la estructura de los datos
+
+knitr::kable(head(evolucion_largo))
+```
+
+```{r}
+#| label: grafico-evolucion-carteras
+#| fig-width: 10
+#| fig-height: 5.5
+
+#- Ordenamos los perfiles de riesgo
+
+evolucion_largo <- evolucion_largo |>
+  mutate(perfil = factor(perfil,
+    levels = c("Conservador", "Moderado", "Agresivo")))
+
+#- Creamos el gráfico de evolución del capital
+
+grafico_evolucion <- ggplot(evolucion_largo,
+  aes(x = fecha, y = capital, color = perfil)) +
+  geom_line(linewidth = 0.8) +
+
+  #- Personalizamos los colores
+
+  scale_color_manual(values = c(
+    "Conservador" = "#576474",
+    "Moderado" = "#42688D",
+    "Agresivo" = "#397B65"
+  )) +
+
+  #- Personalizamos los ejes
+
+  scale_x_date(date_breaks = "2 years",
+               date_labels = "%Y") +
+  scale_y_continuous(
+    labels = function(x) paste0(x / 1000000, " M€")
+  ) +
+
+  #- Personalizamos la estética
+
+  labs(
+    title = "Evolución del capital según el perfil de riesgo",
+    subtitle = "Inversión inicial de 100.000 euros (2007-2026)",
+    x = NULL,
+    y = NULL,
+    color = NULL
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    panel.grid.minor = element_blank(),
+    plot.title = element_text(face = "bold", size = 16)
+  )
+
+grafico_evolucion
+```
+
+
+
+## Conclusiones
+
+A lo largo de este trabajo hemos analizado cómo habría evolucionado una inversión inicial de 100.000 euros entre 2007 y 2026 según tres perfiles de riesgo diferentes.
+
+Los resultados muestran que NVIDIA ha sido el activo con mayor influencia en la rentabilidad de las carteras, especialmente durante los últimos años. Por su parte, los bonos alemanes y el oro representan alternativas más defensivas dentro de la distribución inicial del capital.
+
+El análisis geográfico nos ha permitido identificar la exposición de nuestras inversiones a diferentes mercados internacionales, concretamente Estados Unidos, España, Japón y Alemania.
+
+En cuanto a la comparación de las carteras, el perfil agresivo ha obtenido la mayor rentabilidad acumulada, seguido del moderado y del conservador. Sin embargo, también ha experimentado fluctuaciones más pronunciadas en el valor de su inversión. Estos resultados reflejan la importancia que tiene la distribución inicial del capital sobre el comportamiento de una cartera a largo plazo.
+
+Entre las principales limitaciones del estudio se encuentran la falta de datos de los bonos alemanes durante 2007, las diferencias entre los instrumentos representativos utilizados en los distintos apartados y el supuesto de mantener las inversiones sin realizar rebalanceos durante todo el periodo.
+
+Finalmente, debemos tener en cuenta que las rentabilidades obtenidas corresponden a una simulación histórica con activos seleccionados retrospectivamente y no garantizan resultados similares en el futuro.
+
+
+
+## Bibliografía
+
+### Fuentes de datos
+
+- [Yahoo Finance](https://finance.yahoo.com/). Datos históricos de activos financieros y tipos de cambio.
+
+### Herramientas utilizadas
+
+- [R](https://www.r-project.org/). Lenguaje de programación.
+- [quantmod](https://cran.r-project.org/package=quantmod). Descarga y tratamiento de datos financieros.
+- [tidyverse](https://www.tidyverse.org/). Manipulación y transformación de datos.
+- [ggplot2](https://ggplot2.tidyverse.org/). Visualización de datos.
+- [Plotly](https://plotly.com/r/). Gráficos interactivos.
+- [zoo](https://cran.r-project.org/package=zoo). Tratamiento de series temporales.
+- [maps](https://cran.r-project.org/package=maps). Representación geográfica.
+- [patchwork](https://patchwork.data-imaginist.com/). Combinación de gráficos.
+- [Quarto](https://quarto.org/). Elaboración y publicación del trabajo.
+
+### Uso de inteligencia artificial
+
+- ChatGPT (OpenAI). Herramienta de apoyo para la programación, resolución de errores y comprensión del código.
+
+## Información sobre la sesión (pincha para verla)
+
+```{r}
+#| label: sesion
+#| echo: false
+sessioninfo::session_info()
+```
+
+:::

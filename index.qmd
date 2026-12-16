@@ -1,0 +1,37 @@
+---
+title: Pablo Clemente Blanco, Pau Núñez y Juan Carlos Gómez Robles   #- CAMBIALO !!! vuestros nombres
+image: imagenes/stonks.png        #- CAMBIALO !!! poned una foto vuestra
+about:
+  template: trestles              #- {jolla, trestles, solana, marquee, broadside}
+  image-shape: rectangle          #- {rectangle, rounded, round}
+  image-width: 16em
+  links:
+    - icon: envelope
+      text: e-mail
+      href: "mailto: pacle2@alumni.uv.es"            #- CAMBIALO !!!
+    - icon: github
+      text: Github
+      href: "https://github.com/pabloclebla-oss"            #- CAMBIALO !!!
+toc: false
+code-tools: false
+---
+
+
+Hola, somos Pablo Clemente Blanco, Pau Núñez y Juan Carlos Gómez Robles.
+
+Esta web sirve para presentar nuestro trabajo en equipo para la asignatura "Programación y manejo de datos en la era del Big Data", optativa de GECO en la Facultad de Economía de la Universitat de València.
+
+La web de la asignatura está [aquí](https://perezp44.github.io/intro-ds-26-27-web/) y los trabajos de nuestros compañeros de curso pueden verse [aquí](https://perezp44.github.io/intro-ds-26-27-web/05-trabajos-estudiantes.html).
+
+
+## 100.000 euros invertidos: evolución de una cartera según el perfil de riesgo (2007-2026)
+
+El objetivo de nuestro trabajo es analizar cómo habría evolucionado una inversión inicial de 100.000 euros desde 2007 hasta 2026, dependiendo de la distribución del capital y del perfil de riesgo del inversor.
+
+Para ello, estudiaremos el comportamiento histórico de cinco activos financieros: el Nikkei 225, Inditex, NVIDIA, los bonos alemanes y el oro.
+
+Analizaremos su evolución histórica, la distribución geográfica de la inversión y la rentabilidad obtenida por tres carteras con diferentes perfiles de riesgo: conservador, moderado y agresivo.
+
+El trabajo puede verse [aquí](trabajo.qmd), y las slides [aquí](slides.qmd){target="_blank"}.
+
+<!-- para el trabajo INDIVIDUAL: cambia el texto (soy, mi trabajo ...) y quita el link a las slides -->
